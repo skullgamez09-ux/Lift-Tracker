@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Lift Log</title>
+<meta name="claude:search" content="A private gym lift tracker. Shows each day’s exercises with target weights, logs sets and reps, and raises the target every session. Includes a progress view and an editor for the split, exercises and sets. Similar to a strength training log.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#050505;--cd:#111111;--tx:#f5efe0;--mu:#8c8576;--ac:#d4af37;--ac2:#f6e27a;--bd:rgba(212,175,55,.2);--in:#0a0a0a;--sh:0 10px 32px rgba(0,0,0,.6);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+
+
+html{color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:var(--tx);font:16px/1.4 "SF Pro Display",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px 16px 110px;background:radial-gradient(120% 50% at 50% -8%,color-mix(in srgb,var(--ac) 18%,transparent),transparent 65%),var(--bg);min-height:100vh;font-variant-numeric:tabular-nums}
+.eyebrow{letter-spacing:.28em;font-size:11px;font-weight:700;color:var(--mu);margin:6px 2px 14px}
+h2{margin:20px 2px 12px;font-size:28px;font-weight:700;letter-spacing:-.03em}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:22px;padding:18px;margin:12px 0;box-shadow:var(--sh)}
+.card b{font-weight:650;letter-spacing:-.01em}
+.card>.row b:first-child{font-size:18px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mut{color:var(--mu);font-size:13.5px}
+.acc{color:var(--ac);font-weight:700}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:1;min-width:48px;padding:10px 0;border:1px solid var(--bd);background:var(--cd);color:var(--mu);border-radius:999px;font-size:14px;font-weight:600}
+.chip.on,nav button.on{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#1a0e02;border-color:transparent;box-shadow:0 6px 18px color-mix(in srgb,var(--ac) 35%,transparent)}
+.set{display:grid;grid-template-columns:60px 1fr 1fr;gap:10px;align-items:center;margin-top:12px}
+.set .mut{line-height:1.25;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.set .acc{font-size:13px;text-transform:none;letter-spacing:0}
+input{width:100%;height:48px;padding:0 12px;border:1px solid var(--bd);border-radius:14px;background:var(--in);color:var(--tx);font:inherit;font-weight:600;text-align:center;outline:0;transition:border-color .15s,box-shadow .15s}
+input:focus{border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 22%,transparent)}
+input::placeholder{color:var(--mu);font-weight:400}
+.btn{width:100%;margin-top:16px;height:50px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#1a0e02;font-size:16px;font-weight:700;letter-spacing:.01em;box-shadow:0 8px 22px color-mix(in srgb,var(--ac) 30%,transparent);transition:transform .1s}
+.btn:active{transform:scale(.98)}
+.x{border:0;background:none;color:var(--mu);font-size:18px;padding:8px}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+label{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;display:block}
+label input{margin-top:5px}
+nav{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:4px;padding:6px;border-radius:24px;background:color-mix(in srgb,var(--cd) 78%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);border:1px solid var(--bd);box-shadow:var(--sh)}
+nav button{flex:1;padding:12px 0;border:0;background:transparent;color:var(--mu);border-radius:18px;font-size:14px;font-weight:650;transition:all .15s}
+</style></head><body>
+<div class="eyebrow">LIFT LOG</div><div id="m"></div>
+<nav><button data-t="today" onclick="tb('today')">Today</button><button data-t="prog" onclick="tb('prog')">Progress</button><button data-t="edit" onclick="tb('edit')">Edit</button></nav>
+<script>
+const K='liftlog_v3',$=s=>document.querySelector(s);
+const X=(n,sets,min,max,inc)=>({n,sets,min,max,inc});
+const UA=()=>[X('Lat Raise',2,5,9,1),X('Lat Pulldown',2,5,9,2),X('Close Grip Row',2,5,9,2),X('Incline Press',2,5,9,2),X('Peck Deck',2,5,9,2),X('Tricep Extension',2,5,9,2),X('Preacher Curl',2,5,9,2)];
+const LA=()=>[X('Seated Hamstring Curl',2,5,9,2),X('Leg Extension',2,5,9,2),X('Cable RDL',2,5,9,2),X('Adductor',2,5,9,2),X('Ab Crunch',2,5,9,2)];
+const def=()=>[
+{d:'Mon',t:'Rest',ex:[]},
+{d:'Tue',t:'Upper (heavy bench)',ex:[X('Heavy Bench',2,3,5,2.5),X('Paused DL',2,4,6,2.5),...UA()]},
+{d:'Wed',t:'Lower (heavy squat)',ex:[X('Heavy Squats',2,3,5,2.5),...LA()]},
+{d:'Thu',t:'Upper (light)',ex:[X('Light DL',2,6,8,2.5),X('Light Bench',2,6,8,2.5),...UA()]},
+{d:'Fri',t:'Lower (light squat)',ex:[X('Light Squats',2,6,8,2.5),...LA()]},
+{d:'Sat',t:'Upper (heavy DL)',ex:[X('Heavy DL',2,3,5,2.5),X('Paused Bench',2,4,6,2.5),...UA()]},
+{d:'Sun',t:'Lower (paused squat)',ex:[X('Paused Squats',2,4,6,2.5),...LA()]}];
+let S,tab='today',di=(new Date().getDay()+6)%7,ed=di;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!S.days)S={days:def(),log:{}};
+const sa=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const today=()=>new Date().toLocaleDateString('en-CA');
+const MN=['Heavy Bench','Paused DL','Heavy Squats','Light DL','Light Bench','Light Squats','Heavy DL','Paused Bench','Paused Squats'];
+S.days.forEach(d=>d.ex.forEach(e=>{if(e.dp===undefined){e.dp=!MN.includes(e.n);if(!e.dp)e.inc=5}}));if(!S.v){S.days.forEach(d=>d.ex.forEach(e=>{if(e.dp)e.inc=5}));S.v=2}if(S.v<3){S.days.forEach(d=>d.ex.forEach(e=>{if(/^(Paused|Light)/.test(e.n)){e.min=5;e.max=5;e.rir='1-2'}}));S.v=3}sa();
+const fmt=p=>p.s.map(x=>x[0]+'×'+x[1]).join(', ');
+function sug(e,p){if(!p)return null;const w=Math.max(...p.s.map(x=>x[0])),rs=p.s.map(x=>x[1]),R5=n=>Math.round(n*2)/2;
+ if(e.dp){if(rs.every(r=>r>=e.max))return{w:R5(w+e.inc),r:rs.map(()=>e.min)};
+  return{w,r:rs.map(r=>Math.max(e.min,Math.min(e.max,r+1)))}}
+ const r=rs.map(()=>e.min);
+ if(rs.every(x=>x>=e.min))return{w:R5(w+e.inc),r};
+ return{w:rs.some(x=>x<e.min-1)?R5(w*.95):w,r}}
+const chips=(x,f)=>'<div class="chips">'+S.days.map((d,i)=>`<button class="chip ${i==x?'on':''}" onclick="${f}(${i})">${d.d}</button>`).join('')+'</div>';
+function T(){const d=S.days[di];let h=chips(di,'sd')+`<h2>${d.t}</h2>`;
+ if(!d.ex.length)h+='<p class="mut">Rest day.</p>';
+ d.ex.forEach((e,i)=>{const hi=S.log[e.n]||[],td=hi.find(x=>x.d==today()),pv=hi.filter(x=>x.d!=today()).pop(),sg=sug(e,pv);
+  h+=`<div class="card"><div class="row"><b>${e.n}${td?' ✓':''}</b><span class="mut">${e.sets}×${e.dp?e.min+'-'+e.max:e.min}${e.rir?' · '+e.rir+' RIR':''}</span></div><div class="mut">${pv?'Last: '+fmt(pv):'No history yet'}${sg?` · <b class="acc">Target ${sg.w}kg</b>`:''}</div>`;
+  for(let s=0;s<e.sets;s++){const v=td&&td.s[s];h+=`<div class="set"><span class="mut">Set ${s+1}${sg?`<br><b class="acc">aim ${sg.r[s]??sg.r[sg.r.length-1]}</b>`:''}</span><input id="w${i}_${s}" type="number" step="0.5" inputmode="decimal" placeholder="kg" value="${v?v[0]:sg?sg.w:''}"><input id="r${i}_${s}" type="number" inputmode="numeric" placeholder="reps" value="${v?v[1]:''}"></div>`}
+  h+=`<button class="btn" onclick="sv(${i})">${td?'Update':'Save'}</button></div>`});
+ return h}
+function sv(i){const e=S.days[di].ex[i],s=[];
+ for(let k=0;k<e.sets;k++){const w=parseFloat($('#w'+i+'_'+k).value),r=parseInt($('#r'+i+'_'+k).value);if(w>=0&&r>=0)s.push([w,r])}
+ if(!s.length)return;const l=(S.log[e.n]||[]).filter(x=>x.d!=today());l.push({d:today(),s});S.log[e.n]=l;sa();R()}
+function P(){let h='<h2>Progress</h2>',seen={},c=0;
+ S.days.forEach(d=>d.ex.forEach(e=>{if(seen[e.n])return;seen[e.n]=1;const l=S.log[e.n]||[];if(!l.length)return;c++;
+  const t=l.map(x=>Math.max(...x.s.map(y=>y[0]))),mn=Math.min(...t),mx=Math.max(...t),a=t[0],z=t[t.length-1],
+  pts=t.map((v,i)=>(t.length>1?i/(t.length-1)*100:50)+','+(mx==mn?14:26-(v-mn)/(mx-mn)*24)).join(' ');
+  h+=`<div class="card"><div class="row"><b>${e.n}</b><b class="acc">${z}kg</b></div><div class="mut">${l.length} sessions · ${a}→${z}kg (${z-a>=0?'+':''}${(z-a).toFixed(1)})</div><svg viewBox="0 0 100 28" preserveAspectRatio="none" width="100%" height="40"><polyline points="${pts}" fill="none" stroke="var(--ac)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`}));
+ return c?h:h+'<p class="mut">Log a session to see progress here.</p>'}
+function E(){const d=S.days[ed];let h=chips(ed,'se')+`<h2>Edit day</h2><input value="${d.t}" onchange="S.days[${ed}].t=this.value;sa()">`;
+ d.ex.forEach((e,i)=>{h+=`<div class="card"><div class="row"><input value="${e.n}" onchange="ue(${i},'n',this.value)"><button class="x" onclick="de(${i})">✕</button></div><div class="g">`+[['sets','Sets'],['min','Min reps'],['max','Max reps'],['inc','+kg/session']].map(([k,l])=>`<label>${l}<input type="number" step="any" value="${e[k]}" onchange="ue(${i},'${k}',+this.value)"></label>`).join('')+`</div><label><input type="checkbox" style="width:auto" ${e.dp?'checked':''} onchange="ue(${i},'dp',this.checked)"> Add reps before weight</label></div>`});
+ return h+'<button class="btn" onclick="ae()">+ Add exercise</button><p class="mut">Progress is tracked by exercise name, so renaming starts a fresh history unless you keep the name.</p>'}
+function ue(i,k,v){const e=S.days[ed].ex[i];if(k=='n'&&S.log[e.n]&&!S.log[v]){S.log[v]=S.log[e.n];delete S.log[e.n]}e[k]=v;sa()}
+function de(i){S.days[ed].ex.splice(i,1);sa();R()}
+function ae(){S.days[ed].ex.push({...X('New exercise',2,5,9,5),dp:true});sa();R()}
+function sd(i){di=i;R()}function se(i){ed=i;R()}function tb(t){tab=t;R()}
+function R(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
+ $('#m').innerHTML=tab=='today'?T():tab=='prog'?P():E()}
+R();
+</script></body></html>
